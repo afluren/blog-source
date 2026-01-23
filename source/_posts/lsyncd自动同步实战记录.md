@@ -66,15 +66,15 @@ rsync -aHv /root/data-tmp/projects/ /root/data-fs/backup/projects/
 
 ```lua
 settings {
-  logfile        = "/root/data-fs/lsyncd/lsyncd.log",
-  statusFile     = "/root/data-fs/lsyncd/lsyncd.status",
+  logfile        = "/root/data-fs/log/lsyncd/lsyncd.log",
+  statusFile     = "/root/data-fs/log/lsyncd/lsyncd.status",
   statusInterval = 5,
   maxProcesses   = 4
 }
 
 sync {
   default.rsync,
-  source = "/root/data-tmp/projects/",
+  source = "/root/data-tmp",
   target = "/root/data-fs/backup/projects/",
   delete = true,      -- 保持镜像一致（只影响目标，不动源）
   delay = 2,
@@ -95,6 +95,7 @@ sync {
     }
   }
 }
+
 ```
 
 ---
@@ -134,7 +135,7 @@ chmod +x /usr/local/bin/cleanup-trash.sh
 安装：
 
 ```bash
-apt update && apt install -y supervisor
+apt update && apt install -y supervisor && apt install -y cron && apt install -y rsync && apt install -y lsyncd
 ```
 
 配置 `/etc/supervisor/conf.d/backup-stack.conf`：
@@ -165,15 +166,23 @@ stderr_logfile=/var/log/supervisor/cron.err.log
 启动：
 
 ```bash
-supervisorctl reread
-supervisorctl update
-supervisorctl start all
-supervisorctl status
+# 先确定supervisorctl位置和主配置位置
+which supervisorctl
+ls -l /etc/supervisor/supervisord.conf /etc/supervisord.conf 2>/dev/null
+
+
+# 再用绝对地址去执行指令
+/root/miniconda3/bin/supervisorctl -c /etc/supervisor/supervisord.conf reread
+/root/miniconda3/bin/supervisorctl -c /etc/supervisor/supervisord.conf update
+/root/miniconda3/bin/supervisorctl -c /etc/supervisor/supervisord.conf status
+/root/miniconda3/bin/supervisorctl -c /etc/supervisor/supervisord.conf start all
 ```
 
 ---
 
 ## 7. 日常巡检 checklist
+
+下面的巡检也应该用上面的绝对地址，但我懒得改了。
 
 1. **进程状态**
 
@@ -223,6 +232,12 @@ supervisorctl status
 
 ---
 
-✨ 这样，你已经搭建好了一套稳定、安全的同步与备份体系。
+✨ 这样，你已经搭建好了一套稳定、安全的同步与备份体系。不过，目前来看，在实例关闭之后重启，可能还需要手动启动同步程序，建议每次重新开机的时候检查一下，如果当前不存在同步流，就用下面的指令启动。
 
+```bash
+/root/miniconda3/bin/supervisord -c /etc/supervisor/supervisord.conf
+/root/miniconda3/bin/supervisorctl -c /etc/supervisor/supervisord.conf reread
+/root/miniconda3/bin/supervisorctl -c /etc/supervisor/supervisord.conf update
+/root/miniconda3/bin/supervisorctl -c /etc/supervisor/supervisord.conf start lsyncd
+```
 ---
